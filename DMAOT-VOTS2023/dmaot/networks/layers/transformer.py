@@ -262,7 +262,10 @@ class LongShortTermTransformerBlock(nn.Module):
                  droppath_lst=False,
                  activation="gelu",
                  local_dilation=1,
-                 enable_corr=True):
+                 # HQ-SMem: default off (see GatedPropagationModule). With
+                 # the default on, building any (De)AOT model tried to import
+                 # the CUDA extension and printed the failure to stdout.
+                 enable_corr=False):
         super().__init__()
 
         # Long Short-Term Attention
@@ -389,7 +392,10 @@ class LongShortTermTransformerBlockV2(nn.Module):
                  droppath_lst=False,
                  activation="gelu",
                  local_dilation=1,
-                 enable_corr=True):
+                 # HQ-SMem: default off (see GatedPropagationModule). With
+                 # the default on, building any (De)AOT model tried to import
+                 # the CUDA extension and printed the failure to stdout.
+                 enable_corr=False):
         super().__init__()
         self.d_model = d_model
         self.att_nhead = att_nhead
@@ -524,7 +530,11 @@ class GatedPropagationModule(nn.Module):
                  droppath_lst=False,
                  activation="gelu",
                  local_dilation=1,
-                 enable_corr=True,
+                 # HQ-SMem: default to the pure-PyTorch unfold path so results
+                 # never depend on whether the CUDA spatial-correlation
+                 # extension happens to be installed (and to stay Core ML
+                 # exportable). Pass enable_corr=True explicitly to opt in.
+                 enable_corr=False,
                  max_local_dis=7,
                  layer_idx=0,
                  expand_ratio=2.):

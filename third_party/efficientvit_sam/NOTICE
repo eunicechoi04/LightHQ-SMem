@@ -1,0 +1,28 @@
+EfficientViT-SAM (vendored, inference-only subset)
+
+Upstream:  https://github.com/mit-han-lab/efficientvit
+Commit:    de7d7733cc0329f391b33f1f459271562ec27bd5 (2025-09-05)
+License:   Apache License 2.0 (see LICENSE in this directory)
+Copyright: MIT HAN Lab and the EfficientViT authors
+
+Files and their upstream origin:
+  act.py       efficientvit/models/nn/act.py            (imports made package-relative)
+  ops.py       efficientvit/models/nn/ops.py            (imports made package-relative)
+  backbone.py  efficientvit/models/efficientvit/backbone.py (imports made package-relative)
+  norm.py      efficientvit/models/nn/norm.py           (TritonRMSNorm2d and reset_bn removed)
+  utils.py     efficientvit/models/utils/{list,network}.py (subset of helpers)
+  sam.py       efficientvit/models/efficientvit/sam.py  (see below)
+  __init__.py  efficientvit/sam_model_zoo.py            (model registry; no file I/O)
+
+Modifications in sam.py:
+  - PromptEncoder, TwoWayTransformer, MaskDecoder and ResizeLongestSide are
+    imported from segment_anything_hq (byte-identical copies of Meta's
+    segment_anything modules at commit dca509f, except that
+    segment_anything_hq's MaskDecoder.forward takes two extra HQ-SAM
+    arguments; a thin subclass restores the original signature) instead of
+    Meta's segment_anything package.
+  - EfficientViTSamAutomaticMaskGenerator removed (not needed).
+Everything training/ONNX/TensorRT/triton related was not vendored.
+
+Weights (not vendored): efficientvit_sam_l0.pt from
+https://huggingface.co/mit-han-lab/efficientvit-sam

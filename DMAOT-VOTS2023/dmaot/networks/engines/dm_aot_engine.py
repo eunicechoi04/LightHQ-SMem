@@ -9,6 +9,10 @@ from utils.image import one_hot_mask
 
 from networks.layers.basic import seq_to_2d
 
+# Entry id of the protected reference-frame long-term memory entry. Must match
+# hqsmem.kv.REFERENCE_ENTRY_ID (the first id handed out by an SMem bank).
+REFERENCE_MEMORY_ENTRY_ID = 1
+
 
 class DMAOTEngine(nn.Module):
     def __init__(self,
@@ -293,6 +297,8 @@ class DMAOTEngine(nn.Module):
     def init_object_memories(self, lstt_long_memories, curr_mask):
 
         self.object_memories = [[] for _ in range((self.max_obj_num + 1))]
+        self.object_memory_ids = [[] for _ in range(self.max_obj_num + 1)]
+        self.protected_object_memory_ids = [set() for _ in range(self.max_obj_num + 1)]
         h, w = self.curr_enc_embs[-1].shape[2:]
         downsampled_mask = F.interpolate(curr_mask, (h, w)).view(
                 self.batch_size, -1, h*w).permute(2, 0, 1)
@@ -311,6 +317,8 @@ class DMAOTEngine(nn.Module):
                 updated_long_term_memories.append(updated_e)
             if len(updated_long_term_memories[0][0]):
                 self.object_memories[idx].append(updated_long_term_memories)
+                self.object_memory_ids[idx].append(REFERENCE_MEMORY_ENTRY_ID)
+                self.protected_object_memory_ids[idx].add(REFERENCE_MEMORY_ENTRY_ID)
 
         # 2. assemble obj mermories to get long term memories
         self.long_term_memories = self.assemble_obj_memories_get_long_term_memories()
@@ -418,15 +426,27 @@ class DMAOTEngine(nn.Module):
                 droped_idx = frame_idx
 
         # print(f'obj_idx = {obj_idx}, droped frame_idx = {droped_idx}, max_dits = {max_dist}')
+        if droped_idx < 0:
+            # Nothing droppable (only reference frames, or every similarity
+            # >= 1). Upstream fell through with droped_idx == -1 and rebuilt
+            # the list as [:-1] + [0:], duplicating all but one entry.
+            return
         self.object_memories[obj_idx] = self.object_memories[obj_idx][:droped_idx] + self.object_memories[obj_idx][droped_idx + 1:]
 
-    def update_long_term_memory(self, new_long_term_memories, curr_mask, is_ref=False):
+    def update_long_term_memory(self, new_long_term_memories, curr_mask, is_ref=False,
+                                memory_decisions=None):
         if self.long_term_memories is None:
             self.init_object_memories()
 
         h, w = self.curr_enc_embs[-1].shape[2:]
         downsampled_mask = F.interpolate(curr_mask, (h, w)).view(
                 self.batch_size, -1, h*w).permute(2, 0, 1)
+        applied_decisions = 0
+        if memory_decisions is not None:
+            # SMem path (HQ-SMem): decisions come from hqsmem's per-object
+            # banks and are mirrored entry-for-entry. Imported lazily so the
+            # legacy DMAOT runners do not depend on hqsmem.
+            from hqsmem.kv import apply_memory_decision
 
         # 1. update object memories
         for idx in range(self.max_obj_num + 1):
@@ -442,25 +462,44 @@ class DMAOTEngine(nn.Module):
                 updated_long_term_memories.append(updated_e)
             
             if len(updated_long_term_memories[0][0]) == 0:
+                if memory_decisions is not None and idx in memory_decisions:
+                    raise RuntimeError(
+                        f"SMem decision for object {idx} but the committed mask "
+                        "has no cells on the memory grid")
                 continue
 
-            if not self.training:
-                self.drop_memories(idx, updated_long_term_memories)
+            if memory_decisions is not None:
+                decision = memory_decisions.get(idx)
+                if decision is None:
+                    continue
+                applied_decisions += apply_memory_decision(
+                    self.object_memories[idx],
+                    self.object_memory_ids[idx],
+                    updated_long_term_memories,
+                    decision,
+                    self.protected_object_memory_ids[idx],
+                )
+            else:
+                if not self.training:
+                    self.drop_memories(idx, updated_long_term_memories)
 
-                if is_ref:
-                    self.object_memories[idx] += [updated_long_term_memories]
+                    if is_ref:
+                        self.object_memories[idx] += [updated_long_term_memories]
+                    else:
+                        t = [updated_long_term_memories]
+                        t += self.object_memories[idx]
+                        self.object_memories[idx] = t
                 else:
                     t = [updated_long_term_memories]
                     t += self.object_memories[idx]
                     self.object_memories[idx] = t
-            else:
-                t = [updated_long_term_memories]
-                t += self.object_memories[idx]
-                self.object_memories[idx] = t
         # 2. assemble obj mermories to get long term memories
         self.long_term_memories = self.assemble_obj_memories_get_long_term_memories()
+        return applied_decisions
 
-    def update_short_term_memory(self, curr_mask, curr_id_emb=None, skip_long_term_update=False):
+    def update_short_term_memory(self, curr_mask, curr_id_emb=None,
+                                 skip_long_term_update=False,
+                                 memory_decisions=None):
         if curr_id_emb is None:
             if len(curr_mask.size()) == 3 or curr_mask.size()[0] == 1:
                 curr_one_hot_mask = one_hot_mask(curr_mask, self.max_obj_num)
@@ -487,7 +526,18 @@ class DMAOTEngine(nn.Module):
             -self.short_term_mem_skip:]
         self.short_term_memories = self.short_term_memories_list[0]
 
-        if self.frame_step - self.last_mem_step >= self.long_term_mem_gap:
+        if memory_decisions is not None:
+            if not skip_long_term_update and memory_decisions:
+                applied_decisions = self.update_long_term_memory(
+                    lstt_curr_memories,
+                    curr_mask,
+                    memory_decisions=memory_decisions,
+                )
+            else:
+                applied_decisions = 0
+            self.last_mem_step = self.frame_step
+            return applied_decisions
+        elif self.frame_step - self.last_mem_step >= self.long_term_mem_gap:
             # skip the update of long-term memory or not
             if not skip_long_term_update: 
                 self.update_long_term_memory(lstt_curr_memories, curr_mask)
@@ -781,13 +831,27 @@ class DMAOTInferEngine(nn.Module):
         pred_id_logits = self.soft_logit_aggregation(all_logits)
         return pred_id_logits
 
-    def update_memory(self, curr_mask, skip_long_term_update=False):
+    def update_memory(self, curr_mask, skip_long_term_update=False,
+                      memory_decisions=None):
         _curr_mask = F.interpolate(curr_mask,self.input_size_2d)
         separated_masks, _ = self.separate_mask(_curr_mask, self.obj_nums)
-        for aot_engine, separated_mask in zip(self.aot_engines,
-                                              separated_masks):
-            aot_engine.update_short_term_memory(separated_mask, 
-                                                skip_long_term_update=skip_long_term_update)
+        applied_decisions = 0
+        for engine_idx, (aot_engine, separated_mask) in enumerate(zip(
+                self.aot_engines, separated_masks)):
+            local_decisions = None
+            if memory_decisions is not None:
+                offset = engine_idx * self.max_aot_obj_num
+                local_decisions = {0: memory_decisions[0]} if 0 in memory_decisions else {}
+                for local_id in range(1, self.max_aot_obj_num + 1):
+                    global_id = offset + local_id
+                    if global_id in memory_decisions:
+                        local_decisions[local_id] = memory_decisions[global_id]
+            applied_decisions += aot_engine.update_short_term_memory(
+                separated_mask,
+                skip_long_term_update=skip_long_term_update,
+                memory_decisions=local_decisions,
+            ) or 0
+        return applied_decisions
 
     def update_size(self):
         self.input_size_2d = self.aot_engines[0].input_size_2d

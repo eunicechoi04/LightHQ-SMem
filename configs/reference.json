@@ -1,0 +1,36 @@
+{
+  "name": "reference",
+  "teacher_forcing": true,
+  "enable_dino": true,
+  "enable_smem": true,
+  "dino": {
+    "model": "dinov2-small",
+    "dimensions": 384,
+    "longest_edge": 518,
+    "patch_size": 14,
+    "every_n_frames": 1,
+    "mask_similarity_threshold": 0.8
+  },
+  "memory": {
+    "policy": "smem",
+    "capacity": 10,
+    "similarity_threshold": 0.5,
+    "freshness_weight": 0.2,
+    "long_term_interval": 30,
+    "short_term_gap": 2
+  },
+  "scheduler": {
+    "skipped_frame_policy": "tracker_only",
+    "iou_threshold": 0.59
+  },
+  "refiner": {
+    "num_proposals": 3
+  },
+  "model": {
+    "tracker": "swinb_deaotl",
+    "segmenter": "hq_sam_vit_h",
+    "tracker_checkpoint": "",
+    "segmenter_checkpoint": "",
+    "tracker_longest_edge": 1040
+  }
+}
