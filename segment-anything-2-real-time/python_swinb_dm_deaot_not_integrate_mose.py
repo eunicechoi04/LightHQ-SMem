@@ -1,0 +1,434 @@
+
+from numpy.lib.type_check import imag
+import torch
+import torch.nn.functional as F
+import os
+import sys
+import cv2
+import importlib
+import numpy as np
+import math
+import random
+import collections
+import glob
+from vot.region.io import read_trajectory
+from helpers import draw_mask, save_prediction
+from segment_anything import sam_model_registry, SamPredictor
+
+from PIL import Image
+import threading
+
+
+_palette = [
+    0, 0, 0, 128, 0, 0, 0, 128, 0, 128, 128, 0, 0, 0, 128, 128, 0, 128, 0, 128,
+    128, 128, 128, 128, 64, 0, 0, 191, 0, 0, 64, 128, 0, 191, 128, 0, 64, 0,
+    128, 191, 0, 128, 64, 128, 128, 191, 128, 128, 0, 64, 0, 128, 64, 0, 0,
+    191, 0, 128, 191, 0, 0, 64, 128, 128, 64, 128, 22, 22, 22, 23, 23, 23, 24,
+    24, 24, 25, 25, 25, 26, 26, 26, 27, 27, 27, 28, 28, 28, 29, 29, 29, 30, 30,
+    30, 31, 31, 31, 32, 32, 32, 33, 33, 33, 34, 34, 34, 35, 35, 35, 36, 36, 36,
+    37, 37, 37, 38, 38, 38, 39, 39, 39, 40, 40, 40, 41, 41, 41, 42, 42, 42, 43,
+    43, 43, 44, 44, 44, 45, 45, 45, 46, 46, 46, 47, 47, 47, 48, 48, 48, 49, 49,
+    49, 50, 50, 50, 51, 51, 51, 52, 52, 52, 53, 53, 53, 54, 54, 54, 55, 55, 55,
+    56, 56, 56, 57, 57, 57, 58, 58, 58, 59, 59, 59, 60, 60, 60, 61, 61, 61, 62,
+    62, 62, 63, 63, 63, 64, 64, 64, 65, 65, 65, 66, 66, 66, 67, 67, 67, 68, 68,
+    68, 69, 69, 69, 70, 70, 70, 71, 71, 71, 72, 72, 72, 73, 73, 73, 74, 74, 74,
+    75, 75, 75, 76, 76, 76, 77, 77, 77, 78, 78, 78, 79, 79, 79, 80, 80, 80, 81,
+    81, 81, 82, 82, 82, 83, 83, 83, 84, 84, 84, 85, 85, 85, 86, 86, 86, 87, 87,
+    87, 88, 88, 88, 89, 89, 89, 90, 90, 90, 91, 91, 91, 92, 92, 92, 93, 93, 93,
+    94, 94, 94, 95, 95, 95, 96, 96, 96, 97, 97, 97, 98, 98, 98, 99, 99, 99,
+    100, 100, 100, 101, 101, 101, 102, 102, 102, 103, 103, 103, 104, 104, 104,
+    105, 105, 105, 106, 106, 106, 107, 107, 107, 108, 108, 108, 109, 109, 109,
+    110, 110, 110, 111, 111, 111, 112, 112, 112, 113, 113, 113, 114, 114, 114,
+    115, 115, 115, 116, 116, 116, 117, 117, 117, 118, 118, 118, 119, 119, 119,
+    120, 120, 120, 121, 121, 121, 122, 122, 122, 123, 123, 123, 124, 124, 124,
+    125, 125, 125, 126, 126, 126, 127, 127, 127, 128, 128, 128, 129, 129, 129,
+    130, 130, 130, 131, 131, 131, 132, 132, 132, 133, 133, 133, 134, 134, 134,
+    135, 135, 135, 136, 136, 136, 137, 137, 137, 138, 138, 138, 139, 139, 139,
+    140, 140, 140, 141, 141, 141, 142, 142, 142, 143, 143, 143, 144, 144, 144,
+    145, 145, 145, 146, 146, 146, 147, 147, 147, 148, 148, 148, 149, 149, 149,
+    150, 150, 150, 151, 151, 151, 152, 152, 152, 153, 153, 153, 154, 154, 154,
+    155, 155, 155, 156, 156, 156, 157, 157, 157, 158, 158, 158, 159, 159, 159,
+    160, 160, 160, 161, 161, 161, 162, 162, 162, 163, 163, 163, 164, 164, 164,
+    165, 165, 165, 166, 166, 166, 167, 167, 167, 168, 168, 168, 169, 169, 169,
+    170, 170, 170, 171, 171, 171, 172, 172, 172, 173, 173, 173, 174, 174, 174,
+    175, 175, 175, 176, 176, 176, 177, 177, 177, 178, 178, 178, 179, 179, 179,
+    180, 180, 180, 181, 181, 181, 182, 182, 182, 183, 183, 183, 184, 184, 184,
+    185, 185, 185, 186, 186, 186, 187, 187, 187, 188, 188, 188, 189, 189, 189,
+    190, 190, 190, 191, 191, 191, 192, 192, 192, 193, 193, 193, 194, 194, 194,
+    195, 195, 195, 196, 196, 196, 197, 197, 197, 198, 198, 198, 199, 199, 199,
+    200, 200, 200, 201, 201, 201, 202, 202, 202, 203, 203, 203, 204, 204, 204,
+    205, 205, 205, 206, 206, 206, 207, 207, 207, 208, 208, 208, 209, 209, 209,
+    210, 210, 210, 211, 211, 211, 212, 212, 212, 213, 213, 213, 214, 214, 214,
+    215, 215, 215, 216, 216, 216, 217, 217, 217, 218, 218, 218, 219, 219, 219,
+    220, 220, 220, 221, 221, 221, 222, 222, 222, 223, 223, 223, 224, 224, 224,
+    225, 225, 225, 226, 226, 226, 227, 227, 227, 228, 228, 228, 229, 229, 229,
+    230, 230, 230, 231, 231, 231, 232, 232, 232, 233, 233, 233, 234, 234, 234,
+    235, 235, 235, 236, 236, 236, 237, 237, 237, 238, 238, 238, 239, 239, 239,
+    240, 240, 240, 241, 241, 241, 242, 242, 242, 243, 243, 243, 244, 244, 244,
+    245, 245, 245, 246, 246, 246, 247, 247, 247, 248, 248, 248, 249, 249, 249,
+    250, 250, 250, 251, 251, 251, 252, 252, 252, 253, 253, 253, 254, 254, 254,
+    255, 255, 255
+]
+
+
+
+from transformers import CLIPProcessor, CLIPModel
+
+# Load the CLIP model and processor
+model = CLIPModel.from_pretrained("openai/clip-vit-base-patch16")
+processor = CLIPProcessor.from_pretrained("openai/clip-vit-base-patch16")
+
+Rectangle = collections.namedtuple('Rectangle', ['x', 'y', 'width', 'height'])
+
+DIR_PATH = os.path.join(os.path.dirname(__file__), '../')
+sys.path.append(DIR_PATH)
+import vot_utils
+from tools.transfer_predicted_mask2vottype import transfer_mask
+
+
+AOT_PATH = os.path.join(os.path.dirname(__file__), '../dmaot')
+sys.path.append(AOT_PATH)
+
+import dmaot.dataloaders.video_transforms as tr
+from torchvision import transforms
+from dmaot.networks.engines import build_engine
+from dmaot.utils.checkpoint import load_network
+from dmaot.networks.models import build_vos_model
+
+
+def _save_mask(mask, path, squeeze_idx=None):
+    if squeeze_idx is not None:
+        unsqueezed_mask = mask * 0
+        for idx in range(1, len(squeeze_idx)):
+            obj_id = squeeze_idx[idx]
+            mask_i = mask == idx
+            unsqueezed_mask += (mask_i * obj_id).astype(np.uint8)
+        mask = unsqueezed_mask
+    mask = Image.fromarray(mask).convert('P')
+    mask.putpalette(_palette)
+    mask.save(path)
+
+
+def save_mask(mask_tensor, path, squeeze_idx=None):
+    # mask = mask_tensor.cpu().numpy().astype('uint8')
+    mask = mask_tensor.astype('uint8')
+    threading.Thread(target=_save_mask, args=[mask, path, squeeze_idx]).start()
+    # _save_mask(mask, path, squeeze_idx)
+
+
+
+def extract_features(frame):
+    inputs = processor(images=frame, return_tensors="pt")
+    with torch.no_grad():
+        outputs = model.get_image_features(**inputs)
+    return outputs
+
+# Function to compute cosine similarity
+def cosine_similarity(a, b):
+    a = a / a.norm(dim=-1, keepdim=True)
+    b = b / b.norm(dim=-1, keepdim=True)
+    return (a @ b.T).item()
+
+
+def seed_torch(seed=0):
+    random.seed(seed)
+    os.environ['PYTHONHASHSEED'] = str(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    torch.cuda.manual_seed(seed)
+    # torch.backends.cudnn.benchmark = False
+    # torch.backends.cudnn.deterministic = True
+
+seed_torch(1000000007)
+torch.set_num_threads(4)
+torch.autograd.set_grad_enabled(False)
+
+class AOTTracker(object):
+    def __init__(self, cfg, gpu_id):
+        self.with_crop = False
+        self.EXPAND_SCALE = None
+        self.small_ratio = 12
+        self.mid_ratio = 100
+        self.large_ratio = 0.5
+        self.AOT_INPUT_SIZE = (465, 465)
+        self.gpu_id = gpu_id
+        self.model = build_vos_model(cfg.MODEL_VOS, cfg).cuda(gpu_id)
+        print('cfg.TEST_CKPT_PATH = ', cfg.TEST_CKPT_PATH)
+        self.model, _ = load_network(self.model, cfg.TEST_CKPT_PATH, gpu_id)
+        self.engine = build_engine(cfg.MODEL_ENGINE,
+                                   phase='eval',
+                                   aot_model=self.model,
+                                   gpu_id=gpu_id,
+                                   short_term_mem_skip=cfg.TEST_SHORT_TERM_MEM_GAP,
+                                   long_term_mem_gap=cfg.TEST_LONG_TERM_MEM_GAP)
+
+        self.transform = transforms.Compose([
+        # tr.MultiRestrictSize_(cfg.TEST_MAX_SHORT_EDGE,
+        #                         cfg.TEST_MAX_LONG_EDGE, cfg.TEST_FLIP, cfg.TEST_INPLACE_FLIP,
+        #                         cfg.TEST_MULTISCALE, cfg.MODEL_ALIGN_CORNERS),
+        tr.MultiRestrictSize(cfg.TEST_MAX_SHORT_EDGE,
+                                cfg.TEST_MAX_LONG_EDGE, cfg.TEST_FLIP,
+                                cfg.TEST_MULTISCALE, cfg.MODEL_ALIGN_CORNERS),
+        tr.MultiToTensor()
+        ])  
+        self.model.eval()
+
+    # add the first frame and label
+    def add_first_frame(self, frame, mask, object_num): 
+
+        sample = {
+            'current_img': frame,
+            'current_label': mask,
+        }
+        sample['meta'] = {
+            'obj_num': object_num,
+            'height':frame.shape[0],
+            'width':frame.shape[1],
+        }
+        sample = self.transform(sample)
+        
+        frame = sample[0]['current_img'].unsqueeze(0).float().cuda(self.gpu_id, non_blocking=True)
+        mask = sample[0]['current_label'].unsqueeze(0).float().cuda(self.gpu_id, non_blocking=True)
+
+        mask = F.interpolate(mask, size=frame.size()[2:], mode="nearest")
+
+       
+        # add reference frame
+        self.engine.add_reference_frame(frame, mask, frame_step=0, obj_nums=object_num)
+
+    
+    def track(self, image):
+        
+        height = image.shape[0]
+        width = image.shape[1]
+        
+        sample = {'current_img': image}
+        sample['meta'] = {
+            'height': height,
+            'width': width,
+        }
+        sample = self.transform(sample)
+        output_height = sample[0]['meta']['height']
+        output_width = sample[0]['meta']['width']
+        image = sample[0]['current_img'].unsqueeze(0).float().cuda(self.gpu_id, non_blocking=True)
+
+        self.engine.match_propogate_one_frame(image)
+        pred_logit = self.engine.decode_current_logits((output_height, output_width))
+        pred_prob = torch.softmax(pred_logit, dim=1)
+        pred_label = torch.argmax(pred_prob, dim=1,
+                                    keepdim=True).float()
+
+
+        _pred_label = F.interpolate(pred_label,
+                                    size=self.engine.input_size_2d,
+                                    mode="nearest")
+
+
+
+
+        self.engine.update_memory(_pred_label)
+
+        mask = pred_label.squeeze(0).squeeze(0).detach().cpu().numpy().astype(np.uint8)
+        return mask
+
+
+def make_full_size(x, output_sz):
+    '''
+    zero-pad input x (right and down) to match output_sz
+    x: numpy array e.g., binary mask
+    output_sz: size of the output [width, height]
+    '''
+    if x.shape[0] == output_sz[1] and x.shape[1] == output_sz[0]:
+        return x
+    pad_x = output_sz[0] - x.shape[1]
+    if pad_x < 0:
+        x = x[:, :x.shape[1] + pad_x]
+        # padding has to be set to zero, otherwise pad function fails
+        pad_x = 0
+    pad_y = output_sz[1] - x.shape[0]
+    if pad_y < 0:
+        x = x[:x.shape[0] + pad_y, :]
+        # padding has to be set to zero, otherwise pad function fails
+        pad_y = 0
+    return np.pad(x, ((0, pad_y), (0, pad_x)), 'constant', constant_values=0)
+
+
+def read_img(img_path):
+    image = cv2.imread(img_path, cv2.IMREAD_UNCHANGED)
+    image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+    return image
+
+#####################
+# config
+#####################
+
+config = {
+    'exp_name': 'default',
+    'model': 'swinb_dm_deaotl',
+    'pretrain_model_path': 'pretrained_models/SwinB_DeAOTL_PRE_YTB_DAV_VIP_MOSE_OVIS_LASOT_GOT.pth',
+    'config': 'pre_ytb_dav',
+    'long_max': 10,
+    'long_gap': 30,
+    'short_gap': 2,
+    'patch_wised_drop_memories': False,
+    'patch_max': 999999,
+    'gpu_id': 0,
+}
+
+
+
+# get first frame and mask
+'''handle = vot_utils.VOT("mask", multiobject=True)
+
+objects = handle.objects()
+imagefile = handle.frame()
+if not imagefile:
+    sys.exit(0)
+
+# get first
+image = read_img(imagefile)
+
+# Get merged-mask
+merged_mask = np.zeros((image.shape[0], image.shape[1]))
+object_num = len(objects)
+object_id = 1
+for object in objects:
+    mask = make_full_size(object, (image.shape[1], image.shape[0]))
+    mask = np.where(mask > 0, object_id, 0)    
+    merged_mask += mask
+    object_id += 1'''
+    # print("Save")
+
+
+
+def extract_bounding_boxes(mask):
+
+    bounding_boxes = []
+
+    for mask_value in np.unique(mask):
+        if mask_value == 0:
+            continue
+
+        indices = np.where(mask == mask_value)
+
+        x_min, y_min = np.min(indices[1]), np.min(indices[0])
+        x_max, y_max = np.max(indices[1]), np.max(indices[0])
+        width = x_max - x_min + 1
+        height = y_max - y_min + 1
+
+        bounding_boxes.append([x_min, y_min, width, height])
+
+    return bounding_boxes
+
+
+sam_checkpoint_path = '/usr/mvl2/esdft/segment-anything-2'
+sam_checkpoint = "/cluster/VAST/civalab/results/DMAOT-VOTS2023/tracker/sam_vit_b_01ec64.pth"
+model_type = "vit_b"
+device = "cuda"
+sam = sam_model_registry[model_type](checkpoint=sam_checkpoint)
+sam.to(device=device)
+predictor = SamPredictor(sam)
+
+
+#DATASET = '/cluster/VAST/civalab/public_datasets/LVOS_valid/valid/JPEGImages/'
+DATASET = '/cluster/VAST/civalab/public_datasets/MOSE/valid/JPEGImages/'
+
+sequences = sorted(os.listdir(DATASET))
+
+seq_name = sequences[int(sys.argv[1])]
+
+#seq_name = sys.argv[1]
+
+print(seq_name)
+
+if not os.path.exists(f'/cluster/VAST/civalab/results/DMAOT-VOTS2023/tracker/mose_valid_prediction/{seq_name}'):
+    os.makedirs(f'/cluster/VAST/civalab/results/DMAOT-VOTS2023/tracker/mose_valid_prediction/{seq_name}')
+
+
+seq = os.path.join(DATASET, seq_name)
+
+imgs_paths = sorted(glob.glob(os.path.join(seq, '*.jpg')))
+
+#gt_path = '/cluster/VAST/civalab/public_datasets/LVOS_valid/valid/Annotations/'
+gt_path = '/cluster/VAST/civalab/public_datasets/MOSE/valid/Annotations/'
+gt_frame_path = sorted(glob.glob(f'{gt_path}/{seq_name}/*.png'))
+
+
+first_frame_path = gt_frame_path[0]
+
+
+
+first_img = cv2.imread(imgs_paths[0])
+initial_mask = np.array(Image.open(first_frame_path).convert('P'))
+
+
+
+object_num = len(np.unique(initial_mask)) - 1
+merged_mask = initial_mask
+image = first_img
+
+# set cfg
+engine_config = importlib.import_module('configs.' + f'{config["config"]}')
+cfg = engine_config.EngineConfig(config['exp_name'], config['model'])
+cfg.TEST_CKPT_PATH = os.path.join(DIR_PATH, config['pretrain_model_path'])
+cfg.TEST_LONG_TERM_MEM_MAX = config['long_max']
+cfg.TEST_LONG_TERM_MEM_GAP = config['long_gap']
+cfg.TEST_SHORT_TERM_MEM_GAP = config['short_gap']
+cfg.PATCH_TEST_LONG_TERM_MEM_MAX = config['patch_max']
+cfg.PATCH_WISED_DROP_MEMORIES = True if config['patch_wised_drop_memories'] else False
+
+### init trackers
+tracker = AOTTracker(cfg, config["gpu_id"])
+
+# initialize tracker
+tracker.add_first_frame(image, merged_mask, object_num)
+mask_size = merged_mask.shape
+
+height, width = merged_mask.shape
+fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+
+fps = 30
+out = cv2.VideoWriter('output_video.mp4', fourcc, fps, (width, height))
+
+color = (0, 255, 0)
+thickness = 2
+
+prev_features = extract_features(cv2.resize(image, (224, 224)))
+
+for img_path in imgs_paths:
+    frame_name = os.path.basename(img_path).split('.')[0]
+    frame = cv2.imread(img_path)
+    frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+    predictor.set_image(frame)
+    m = tracker.track(frame)
+    pred_mask = F.interpolate(torch.tensor(m)[None, None, :, :], size=mask_size, mode="nearest").numpy().astype(np.uint8)[0][0]
+
+    name = f"{os.path.basename(img_path).split('.')[0]}.png"
+
+    save_mask(pred_mask, f'/cluster/VAST/civalab/results/DMAOT-VOTS2023/tracker/mose_valid_prediction/{seq_name}/{name}', squeeze_idx=None)
+
+    '''pred_label = torch.from_numpy(m)
+    _pred_label = pred_label.unsqueeze(0).unsqueeze(0).float().cuda()
+
+
+    _pred_label = F.interpolate(_pred_label,
+                                    size=tracker.engine.input_size_2d,
+                                    mode="nearest")
+
+
+    tracker.engine.update_memory(_pred_label)'''
+
+    '''curr_features = extract_features(cv2.resize(frame, (224, 224)))
+    similarity = cosine_similarity(prev_features, curr_features)
+    print(similarity)'''
+
+
+'''while True:
+    imagefile = handle.frame()
+    if not imagefile:
+        break
+    image = read_img(imagefile)
+    m = tracker.track(image)
+    m = F.interpolate(torch.tensor(m)[None, None, :, :], size=mask_size, mode="nearest").numpy().astype(np.uint8)[0][0]
+    masks = transfer_mask(m, object_num)
+    handle.report(masks)'''

@@ -1,0 +1,74 @@
+# ==============================================================================
+# HQSMem Root .gitignore
+# ==============================================================================
+
+# --- Videos & large media / rendered outputs ---
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.webm
+
+# --- Model checkpoints & weights (downloaded via setup_checkpoints.py) ---
+*.pth
+*.pt
+*.ckpt
+*.safetensors
+*.onnx
+*.weights
+dqasot/pretrain_models/*
+!dqasot/pretrain_models/README.md
+DMAOT-VOTS2023/pretrained_models/*
+segment-anything-2-real-time/checkpoints/*.pt
+
+# --- Archives & temporary checkpoint bundles ---
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.7z
+dist_checkpoints/
+
+# --- Datasets, results, predictions & binary dumps ---
+DMAOT-VOTS2023/sequences/
+DMAOT-VOTS2023/results/
+dqasot/results/
+dqasot/datasets/*
+segment-anything-2-real-time/outputs/
+**/demo_output/
+*.bin
+*.value
+
+# --- Generated visualization video folders ---
+dqasot/tools/swinb/
+dqasot/tools/resnet/
+dqasot/tools/r50_deaotl_aotplus_R50_DeAOTL_Temp_pe_Slot_4_ema_20000/
+
+# --- Logs & cluster job outputs ---
+logs/
+eval_logs/
+**/logs/
+**/eval_logs/
+*.log
+*.out
+slurm-*.out
+
+# --- Python, build artifacts, notebooks & OS clutter ---
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+*.egg
+build/
+dist/
+_C.*.so
+*.so
+.venv/
+venv/
+.ipynb_checkpoints/
+*-checkpoint.ipynb
+.vscode/
+.idea/
+.DS_Store
+.nfs*

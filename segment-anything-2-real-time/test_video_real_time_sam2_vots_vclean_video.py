@@ -1,0 +1,154 @@
+import os
+import glob
+import torch
+import numpy as np
+import matplotlib.pyplot as plt
+from PIL import Image
+import cv2
+from IPython import display
+from PIL import Image
+from vot.region.io import read_trajectory
+import sys
+import torch.nn.functional as F
+import threading
+
+torch.autocast(device_type="cuda", dtype=torch.bfloat16).__enter__()
+
+if torch.cuda.get_device_properties(0).major >= 8:
+    torch.backends.cuda.matmul.allow_tf32 = True
+    torch.backends.cudnn.allow_tf32 = True
+
+
+from utils_sam2 import *
+
+
+predictor = get_sam2_predictor()
+predictor_hq_sam = get_sam_hq_predictor()
+
+
+
+DATASET = '/cluster/VAST/civalab/results/development_data_2024/sequences'
+#DATASET = '/cluster/VAST/civalab/results/VOTS_2024/sequences'
+seq_name = sys.argv[1]
+seq = os.path.join(DATASET, seq_name)
+
+
+imgs_paths = sorted(glob.glob(os.path.join(seq, 'color/*.jpg')))
+gt_paths = sorted(glob.glob(os.path.join(seq, 'groundtruth*.txt')))
+print('gt_paths', gt_paths)
+
+first_img = cv2.imread(imgs_paths[0])
+initial_mask = np.zeros(first_img.shape[:2], dtype=np.uint8)
+tracks = {}
+
+for i, gt_path in enumerate(gt_paths, 1):
+    curr_obj = read_trajectory(gt_path)[0]
+    bounds = curr_obj.bounds()
+    x1, y1, x2, y2 = bounds
+    initial_mask[y1:y2+1, x1:x2+1] = curr_obj.mask * i
+    tracks[i] = []
+
+
+object_num = len(tracks)
+merged_mask = initial_mask
+
+
+bboxes = extract_bounding_boxes(merged_mask)
+
+
+
+frame = read_img(imgs_paths[0])
+width, height = frame.shape[:2][::-1]
+
+
+predictor.load_first_frame(frame)
+
+if_init = True
+
+using_point = False
+using_box = True
+using_mask= False
+
+ann_frame_idx = 0
+ann_obj_id = 1
+
+
+
+frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+
+
+for box in bboxes:
+    _, out_obj_ids, out_mask_logits = predictor.add_new_prompt(
+        frame_idx=ann_frame_idx, obj_id=ann_obj_id, bbox=box)
+
+    ann_obj_id += 1
+
+
+fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+
+fps = 30
+out = cv2.VideoWriter(f'{seq_name}_sam2_real_time.mp4', fourcc, fps, (width, height))
+
+
+colors = get_colors()
+
+
+for img_path in imgs_paths:
+
+
+    frame = read_img(img_path)
+    width, height = frame.shape[:2][::-1]
+
+    predictor_hq_sam.set_image(frame)
+
+    out_obj_ids, out_mask_logits = predictor.track(frame)
+
+    predicted_masks = []
+
+    for pred_mask in out_mask_logits:
+        mask = (pred_mask > 0.0).cpu().numpy()[0]
+        # predicted_masks.append(mask)
+        bbox = extract_bounding_boxes(mask)
+        
+        if bbox:
+            input_boxes = torch.tensor(bbox, device=predictor_hq_sam.device)
+            transformed_boxes = predictor_hq_sam.transform.apply_boxes_torch(input_boxes, frame.shape[:2])
+
+
+            masks, scores, _ = predictor_hq_sam.predict_torch(
+                point_coords=None,
+                point_labels=None,
+                boxes=transformed_boxes,
+                multimask_output=True,
+            )
+
+            max_index = torch.argmax(scores[0]).item()
+            mask = (masks[max_index, :, :].cpu().numpy().astype(np.uint8))[0]
+
+        predicted_masks.append(mask)
+
+    pred_label = np.stack([np.zeros_like(predicted_masks[0])] + predicted_masks).argmax(0)
+    pred_label = torch.tensor(pred_label).cuda().float().unsqueeze(0).unsqueeze(0)
+    _pred_label = F.interpolate(pred_label,
+                                size=frame.shape[:2],
+                                mode="nearest").squeeze(0).squeeze(0).cpu().numpy()
+
+
+    combined_mask = _pred_label
+
+
+    object_numbers = len(np.unique(combined_mask)) - 1
+
+    for i in range(1, object_num+1):
+        color = colors[i]
+        frame[combined_mask == i] = 0.8 * np.array(color, dtype=np.float32) + 0.2 * frame[combined_mask == i].astype(np.float32)
+
+
+    out.write(frame)
+
+
+
+
+
+
+

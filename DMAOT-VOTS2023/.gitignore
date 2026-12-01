@@ -1,0 +1,13 @@
+/pretrained_models
+/sequences
+/Pytorch-Correlation-extension
+/logs
+**/__pycache__
+/results
+/*.zip
+*.pyc
+/tracker/python_r50_aot.py
+evaluate_1.sh
+run.sh
+*fll*.py
+**/demo_output

@@ -1,0 +1,181 @@
+{
+  "description": "Manifest of external HQSMem model checkpoints. Set 'bundle_urls' to your hosted zip URL(s) (e.g. Google Drive, Hugging Face, or GitHub Releases) so users can run `python setup_checkpoints.py`.",
+  "bundle_urls": [],
+  "total_files": 28,
+  "total_bytes": 10994211064,
+  "checkpoints": [
+    {
+      "path": "dqasot/sam_hq_vit_h.pth",
+      "group": "dqasot_root",
+      "size": 2570940653,
+      "sha256": "a7ac14a085326d9fa6199c8c698c4f0e7280afdbb974d2c4660ec60877b45e35"
+    },
+    {
+      "path": "dqasot/pretrain_models/R50_AOTL_PRE_YTB_DAV.pth",
+      "group": "dqasot_pretrain",
+      "size": 60012304,
+      "sha256": "396d4945bf122caecd8ee8ae43607e7c46606cc9eaddd6db2f4b3330d8d1c477"
+    },
+    {
+      "path": "dqasot/pretrain_models/R50_DeAOTL_PRE_YTB_DAV.pth",
+      "group": "dqasot_pretrain",
+      "size": 236513959,
+      "sha256": "7e8a8d83310739bac02817f6bf48b6bbe2bbd7d5325722f1084088eb3aee1e06"
+    },
+    {
+      "path": "dqasot/pretrain_models/SwinB_AOTL_PRE_YTB_DAV.pth",
+      "group": "dqasot_pretrain",
+      "size": 262200549,
+      "sha256": "c7dfde2ae6e938ab14bfb62fccdc8352ebd97285af00d1446dca537c335e647e"
+    },
+    {
+      "path": "dqasot/pretrain_models/SwinB_DeAOTL_PRE_YTB_DAV.pth",
+      "group": "dqasot_pretrain",
+      "size": 841357404,
+      "sha256": "5b86e3eb72ade752e8b6ca1ad427818508edab2f250288705fd1c99ef4dd72ee"
+    },
+    {
+      "path": "dqasot/pretrain_models/SwinB_DeAOTL_PRE_YTB_DAV_VIP_MOSE_OVIS_LASOT_GOT.pth",
+      "group": "dqasot_pretrain",
+      "size": 841315732,
+      "sha256": "3c9c128715245401ef6e1806aa5f5fb78c4638d2c1b6bfb22aa509b7f5ab7b68"
+    },
+    {
+      "path": "dqasot/pretrain_models/aotplus_R50_AOTL_Temp_pe_Slot_4_ema_20000.pth",
+      "group": "dqasot_pretrain",
+      "size": 179927351,
+      "sha256": "fce944d90c1532068beb0b9233b654efe9a3688ec95c741fdf43c8e3797b0e04"
+    },
+    {
+      "path": "dqasot/pretrain_models/aotplus_R50_AOTL_ema_20000_492_370.pth",
+      "group": "dqasot_pretrain",
+      "size": 179909383,
+      "sha256": "55664cd8046da70b0f9ed0c27fa268985f7b1df031eb22381358817e43e775da"
+    },
+    {
+      "path": "dqasot/pretrain_models/aotplus_R50_DeAOTL_Temp_pe_Slot_4_ema_20000.pth",
+      "group": "dqasot_pretrain",
+      "size": 237449043,
+      "sha256": "94a8b361720e6efd2e0a08b9ff7c1548698c3d600d6c0f50151e638f7d87d6ad"
+    },
+    {
+      "path": "dqasot/pretrain_models/aotplus_R50_DeAOTL_ema_20000_510_376.pth",
+      "group": "dqasot_pretrain",
+      "size": 237438691,
+      "sha256": "cb6683e0c8c7d6b63b2dac7c8030e53e6d6ba5e647a2377d36e363a33ab1bc34"
+    },
+    {
+      "path": "DMAOT-VOTS2023/pretrained_models/AOTB_PRE_YTB_DAV.pth",
+      "group": "dmaot_pretrained",
+      "size": 33471653,
+      "sha256": "5189bac9791a7e6e93d3d21b3e42005f1d55246cd9584fd17a8252ddecc6afdf"
+    },
+    {
+      "path": "DMAOT-VOTS2023/pretrained_models/AOTL_PRE_YTB_DAV.pth",
+      "group": "dmaot_pretrained",
+      "size": 33471653,
+      "sha256": "8509e39537445ef60af75f578654cf0751881e51b81a36d99a7f062f4056bb16"
+    },
+    {
+      "path": "DMAOT-VOTS2023/pretrained_models/AOTS_PRE_YTB_DAV.pth",
+      "group": "dmaot_pretrained",
+      "size": 28401907,
+      "sha256": "5a0d72812564e482d6c8cf33d648da8e939cf3adb6b469dc0fbd01e289c2546b"
+    },
+    {
+      "path": "DMAOT-VOTS2023/pretrained_models/AOTT_PRE_YTB_DAV.pth",
+      "group": "dmaot_pretrained",
+      "size": 23332161,
+      "sha256": "157b12b2fe6a465f38dafb84992b47b7a0100c534328e9888224f083bc7b03d3"
+    },
+    {
+      "path": "DMAOT-VOTS2023/pretrained_models/DeAOTB_PRE_YTB_DAV.pth",
+      "group": "dmaot_pretrained",
+      "size": 158464770,
+      "sha256": "bc2d313b4d46f8acfff1491714c9209a3e35a3c955fba48cd934c53010d62acd"
+    },
+    {
+      "path": "DMAOT-VOTS2023/pretrained_models/DeAOTL_PRE_YTB_DAV.pth",
+      "group": "dmaot_pretrained",
+      "size": 158464770,
+      "sha256": "6fda31296164173ba07af6f1bd62d2a7f885b8b99c6b30935e8231b40587e785"
+    },
+    {
+      "path": "DMAOT-VOTS2023/pretrained_models/DeAOTS_PRE_YTB_DAV.pth",
+      "group": "dmaot_pretrained",
+      "size": 122843931,
+      "sha256": "bceac5ac45c4037f2e6753323587ef997f834753152f6faf0e05dc7b54e4bb11"
+    },
+    {
+      "path": "DMAOT-VOTS2023/pretrained_models/DeAOTT_PRE_YTB_DAV.pth",
+      "group": "dmaot_pretrained",
+      "size": 87227572,
+      "sha256": "40f275ead95ccda9efd3dc0df0e047ca6344cee301f905ed6f3aa05a7dfb2706"
+    },
+    {
+      "path": "DMAOT-VOTS2023/pretrained_models/R50_AOTL_PRE_YTB_DAV.pth",
+      "group": "dmaot_pretrained",
+      "size": 60012304,
+      "sha256": "396d4945bf122caecd8ee8ae43607e7c46606cc9eaddd6db2f4b3330d8d1c477"
+    },
+    {
+      "path": "DMAOT-VOTS2023/pretrained_models/R50_DeAOTL_PRE_YTB_DAV.pth",
+      "group": "dmaot_pretrained",
+      "size": 236513959,
+      "sha256": "7e8a8d83310739bac02817f6bf48b6bbe2bbd7d5325722f1084088eb3aee1e06"
+    },
+    {
+      "path": "DMAOT-VOTS2023/pretrained_models/SwinB_AOTL_PRE_YTB_DAV.pth",
+      "group": "dmaot_pretrained",
+      "size": 262200549,
+      "sha256": "c7dfde2ae6e938ab14bfb62fccdc8352ebd97285af00d1446dca537c335e647e"
+    },
+    {
+      "path": "DMAOT-VOTS2023/pretrained_models/SwinB_DeAOTL_PRE_YTB_DAV.pth",
+      "group": "dmaot_pretrained",
+      "size": 841357404,
+      "sha256": "5b86e3eb72ade752e8b6ca1ad427818508edab2f250288705fd1c99ef4dd72ee"
+    },
+    {
+      "path": "DMAOT-VOTS2023/pretrained_models/SwinB_DeAOTL_PRE_YTB_DAV_VIP_MOSE_OVIS_LASOT_GOT.pth",
+      "group": "dmaot_pretrained",
+      "size": 841315732,
+      "sha256": "3c9c128715245401ef6e1806aa5f5fb78c4638d2c1b6bfb22aa509b7f5ab7b68"
+    },
+    {
+      "path": "segment-anything-2-real-time/checkpoints/sam2.1_hiera_base_plus.pt",
+      "group": "sam2_checkpoints",
+      "size": 323606802,
+      "sha256": "a2345aede8715ab1d5d31b4a509fb160c5a4af1970f199d9054ccfb746c004c5",
+      "official_url": "https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_base_plus.pt"
+    },
+    {
+      "path": "segment-anything-2-real-time/checkpoints/sam2.1_hiera_large.pt",
+      "group": "sam2_checkpoints",
+      "size": 898083611,
+      "sha256": "2647878d5dfa5098f2f8649825738a9345572bae2d4350a2468587ece47dd318",
+      "official_url": "https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_large.pt"
+    },
+    {
+      "path": "segment-anything-2-real-time/checkpoints/sam2.1_hiera_small.pt",
+      "group": "sam2_checkpoints",
+      "size": 184416285,
+      "sha256": "6d1aa6f30de5c92224f8172114de081d104bbd23dd9dc5c58996f0cad5dc4d38",
+      "official_url": "https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_small.pt"
+    },
+    {
+      "path": "segment-anything-2-real-time/checkpoints/sam2.1_hiera_tiny.pt",
+      "group": "sam2_checkpoints",
+      "size": 156008466,
+      "sha256": "7402e0d864fa82708a20fbd15bc84245c2f26dff0eb43a4b5b93452deb34be69",
+      "official_url": "https://dl.fbaipublicfiles.com/segment_anything_2/092824/sam2.1_hiera_tiny.pt"
+    },
+    {
+      "path": "segment-anything-2-real-time/checkpoints/sam2_hiera_large.pt",
+      "group": "sam2_checkpoints",
+      "size": 897952466,
+      "sha256": "7442e4e9b732a508f80e141e7c2913437a3610ee0c77381a66658c3a445df87b",
+      "official_url": "https://dl.fbaipublicfiles.com/segment_anything_2/072824/sam2_hiera_large.pt"
+    }
+  ]
+}
