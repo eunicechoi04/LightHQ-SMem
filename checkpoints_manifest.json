@@ -1,6 +1,8 @@
 {
   "description": "Manifest of external HQSMem model checkpoints. Set 'bundle_urls' to your hosted zip URL(s) (e.g. Google Drive, Hugging Face, or GitHub Releases) so users can run `python setup_checkpoints.py`.",
-  "bundle_urls": [],
+  "bundle_urls": [
+    "https://drive.google.com/file/d/1RKpZCK600EXNNqHU4eXuGbfCIh-PYhwV/view?usp=sharing"
+  ],
   "total_files": 28,
   "total_bytes": 10994211064,
   "checkpoints": [
