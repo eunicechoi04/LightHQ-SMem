@@ -1,0 +1,111 @@
+{
+  "submission_config": "configs/submission.json",
+  "datasets": [
+    "davis",
+    "lvos",
+    "votst"
+  ],
+  "max_frames": {
+    "davis": 0,
+    "lvos": 600,
+    "votst": 0
+  },
+  "primary_metric": {
+    "davis": "JF",
+    "lvos": "JF",
+    "votst": "Q"
+  },
+  "timing": {
+    "threads": 4,
+    "warmup_steps": 10,
+    "clip_frames": 330,
+    "full_clips": [
+      {
+        "split": "heldout",
+        "dataset": "lvos",
+        "seq": "HNrCxhwd"
+      },
+      {
+        "split": "heldout",
+        "dataset": "lvos",
+        "seq": "KfcCU1ma"
+      }
+    ],
+    "quick_clips": [
+      {
+        "split": "public",
+        "dataset": "lvos",
+        "seq": "KPDIQo5u"
+      }
+    ]
+  },
+  "quality_floor": {
+    "enabled": false,
+    "note": "Reference = full SMem (SwinB-DeAOT-L + HQ-SAM ViT-H) measured once per split and dataset. Floors are filled in after the variant sweep, with the tolerance chosen by the project owner.",
+    "reference": {},
+    "tolerance": {}
+  },
+  "cpu_gpu_consistency": {
+    "max_abs_jf_diff": 3.0
+  },
+  "export": {
+    "timeout_s": 1800,
+    "max_uncovered_fraction": 0.01
+  },
+  "subsets": {
+    "stage1": {
+      "note": "Sweep stage 1: all public DAVIS and VOTSt, 4 public LVOS videos (one per stratum) capped at 330 frames; one public timing clip.",
+      "splits": [
+        "public"
+      ],
+      "datasets": {
+        "davis": {
+          "seqs": null,
+          "max_frames": 0
+        },
+        "votst": {
+          "seqs": null,
+          "max_frames": 0
+        },
+        "lvos": {
+          "seqs": [
+            "BxrZqk2l",
+            "KPDIQo5u",
+            "SRRojucs",
+            "x3nD3QQ9"
+          ],
+          "max_frames": 330
+        }
+      },
+      "timing_clips": [
+        {
+          "split": "public",
+          "dataset": "lvos",
+          "seq": "KPDIQo5u",
+          "frames": 330
+        }
+      ]
+    },
+    "public_full": {
+      "note": "Sweep stage 2: full public split (LVOS capped at 600 frames), held-out timing clips.",
+      "splits": [
+        "public"
+      ],
+      "datasets": {
+        "davis": {
+          "seqs": null,
+          "max_frames": 0
+        },
+        "votst": {
+          "seqs": null,
+          "max_frames": 0
+        },
+        "lvos": {
+          "seqs": null,
+          "max_frames": 600
+        }
+      },
+      "timing_clips": null
+    }
+  }
+}
