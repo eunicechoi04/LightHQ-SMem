@@ -14,6 +14,7 @@ import os
 TRACKERS = ("deaott", "deaots", "deaotl", "swinb_deaotl")
 SEGMENTERS = ("hq_sam_vit_h", "light_hq_sam", "efficientvit_sam_l0")
 SKIPPED_FRAME_POLICIES = ("tracker_only", "iou_sam")
+DINO_TRIGGERS = ("interval", "confidence")
 
 
 @dataclass
@@ -51,6 +52,15 @@ class SchedulerConfig:
     # (only relevant when dino.every_n_frames > 1).
     skipped_frame_policy: str = "tracker_only"
     iou_threshold: float = 0.59
+    # When DINO (and, with tracker_only, the refiner) runs:
+    #   "interval":   every dino.every_n_frames frames (frames 1, 1+n, 1+2n, ...).
+    #   "confidence": when the tracker's confidence drops (min over objects of the mean
+    #                 softmax probability inside the object's predicted mask, at the
+    #                 decoder's 1/4 resolution, < confidence_threshold), when the set of
+    #                 visible objects changes, on every long-term memory write, and at
+    #                 least every dino.every_n_frames frames.
+    dino_trigger: str = "interval"
+    confidence_threshold: float = 0.85
 
 
 @dataclass
@@ -58,6 +68,9 @@ class RefinerConfig:
     # 3 = SAM's three multimask proposals (each merged with the HQ token for
     # HQ-SAM variants); 1 = the refiner's single best proposal by predicted IoU.
     num_proposals: int = 3
+    # Refiner image-encoder input (long side) override; 0 = the model's default.
+    # Only EfficientViT-SAM supports it (its neck resamples to the 64x64 embedding grid).
+    image_size: int = 0
 
 
 @dataclass
@@ -162,6 +175,14 @@ class HQSMemConfig:
             raise ValueError("unsupported skipped-frame policy")
         if self.refiner.num_proposals not in (1, 3):
             raise ValueError("refiner.num_proposals must be 1 or 3")
+        if self.refiner.image_size < 0 or (self.refiner.image_size and self.refiner.image_size % 32):
+            raise ValueError("refiner.image_size must be 0 or a positive multiple of 32")
+        if self.refiner.image_size and not self.model.segmenter.startswith("efficientvit"):
+            raise ValueError("refiner.image_size is only supported for EfficientViT-SAM")
+        if self.scheduler.dino_trigger not in DINO_TRIGGERS:
+            raise ValueError("scheduler.dino_trigger must be one of: " + ", ".join(DINO_TRIGGERS))
+        if not 0.0 < self.scheduler.confidence_threshold <= 1.0:
+            raise ValueError("scheduler.confidence_threshold must be in (0, 1]")
         if self.enable_smem and not self.enable_dino:
             raise ValueError("enable_smem requires enable_dino descriptors")
         if self.model.tracker not in TRACKERS:

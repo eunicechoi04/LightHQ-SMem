@@ -59,11 +59,13 @@ class Pipeline:
         if cfg.enable_dino:
             self.refiner = build_refiner(cfg.model.segmenter, weights_dir, self.device,
                                          num_proposals=cfg.refiner.num_proposals,
-                                         checkpoint=cfg.model.segmenter_checkpoint)
+                                         checkpoint=cfg.model.segmenter_checkpoint,
+                                         image_size=cfg.refiner.image_size)
             self.appearance = DinoAppearanceEncoder(
                 os.path.join(weights_dir, "dino", cfg.dino.model), self.device,
                 longest_edge=cfg.dino.longest_edge, patch_size=cfg.dino.patch_size,
                 dimensions=cfg.dino.dimensions)
+        self.tracker.compute_confidence = cfg.scheduler.dino_trigger == "confidence"
         self.core = HQSMemPipeline(cfg)
         self.num_objects = None
         self.frame_shape = None

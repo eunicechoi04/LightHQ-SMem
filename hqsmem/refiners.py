@@ -302,14 +302,15 @@ class EfficientViTSamRefiner(_RefinerBase):
     padded square); prompts and the 256x256 low-res masks live in SAM's
     1024-space, as in upstream ``EfficientViTSamPredictor``."""
 
-    def __init__(self, name, model_name, checkpoint, device, num_proposals=3):
+    def __init__(self, name, model_name, checkpoint, device, num_proposals=3, image_size=0):
         from efficientvit_sam import create_efficientvit_sam_model
         from segment_anything_hq.utils.transforms import ResizeLongestSide
 
         super().__init__(num_proposals)
         self.name = name
         self.device = torch.device(device)
-        model = create_efficientvit_sam_model(model_name)
+        kwargs = {"image_size": int(image_size)} if image_size else {}
+        model = create_efficientvit_sam_model(model_name, **kwargs)
         load_state_dict_strict(model, _load_checkpoint(checkpoint), checkpoint)
         self.model = make_bicubic_upsampling_exportable(model).to(self.device).eval()
         # Box transform into the 1024-space (same formula as upstream
@@ -334,11 +335,13 @@ class EfficientViTSamRefiner(_RefinerBase):
         self.image_shape = tuple(image.shape[:2])
 
 
-def build_refiner(segmenter, weights_dir, device, num_proposals=3, checkpoint=""):
+def build_refiner(segmenter, weights_dir, device, num_proposals=3, checkpoint="", image_size=0):
     if segmenter not in SEGMENTER_VARIANTS:
         raise ValueError(f"unknown segmenter {segmenter}")
     family, model_type, canonical = SEGMENTER_VARIANTS[segmenter]
     path = resolve_weight_path(weights_dir, checkpoint, canonical)
     if family == "hq_sam":
+        if image_size:
+            raise ValueError("refiner.image_size is only supported for EfficientViT-SAM")
         return HQSamRefiner(segmenter, model_type, path, device, num_proposals)
-    return EfficientViTSamRefiner(segmenter, model_type, path, device, num_proposals)
+    return EfficientViTSamRefiner(segmenter, model_type, path, device, num_proposals, image_size)

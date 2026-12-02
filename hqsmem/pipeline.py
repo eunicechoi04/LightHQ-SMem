@@ -55,6 +55,17 @@ def _predict_batch(segmenter, boxes):
     return [segmenter.predict_candidates(box) for box in boxes]
 
 
+def _quantiles(values):
+    """Min-over-objects tracker confidence per frame: count + quantiles (cheap, JSON)."""
+    if not values:
+        return {"frames": 0}
+    v = np.sort(np.asarray(values, dtype=np.float64))
+    q = lambda p: float(v[min(len(v) - 1, int(p * (len(v) - 1)))])  # noqa: E731
+    return {"frames": int(len(v)), "min": float(v[0]), "p05": q(0.05), "p25": q(0.25),
+            "p50": q(0.5), "p75": q(0.75), "max": float(v[-1]),
+            "frac_below": {str(t): float((v < t).mean()) for t in (0.5, 0.7, 0.8, 0.85, 0.9, 0.95)}}
+
+
 class HQSMemPipeline:
     """Per-sequence state machine; components are passed per call."""
 
@@ -65,6 +76,8 @@ class HQSMemPipeline:
             long_term_interval=config.memory.long_term_interval,
             skipped_frame_policy=config.scheduler.skipped_frame_policy,
             iou_threshold=config.scheduler.iou_threshold,
+            dino_trigger=config.scheduler.dino_trigger,
+            confidence_threshold=config.scheduler.confidence_threshold,
         )
         self.memory = SmartMemory(
             capacity=config.memory.capacity,
@@ -80,6 +93,8 @@ class HQSMemPipeline:
         self.refinement_acceptances = 0
         self.memory.reset()
         self.scheduler.reset()
+        self.confidences = []
+        self._prev_present = None
         self.counters = {
             "frames": 0,
             "refiner_calls": 0,
@@ -145,7 +160,16 @@ class HQSMemPipeline:
         self.counters["frames"] += 1
         coarse_labels = np.asarray(tracker_prediction["labels"])
         coarse_probabilities = tracker_prediction.get("probabilities")
-        schedule = self.scheduler.schedule(self.frame_index)
+        present_now = frozenset(int(i) for i in np.unique(coarse_labels) if i != 0)
+        confidence = tracker_prediction.get("confidence") or {}
+        conf_values = [confidence[i] for i in present_now if confidence.get(i) is not None]
+        min_confidence = min(conf_values) if conf_values else None
+        if min_confidence is not None:
+            self.confidences.append(float(min_confidence))
+        ids_changed = self._prev_present is not None and present_now != self._prev_present
+        self._prev_present = present_now
+        schedule = self.scheduler.schedule(self.frame_index, min_confidence=min_confidence,
+                                           ids_changed=ids_changed)
 
         encoder = appearance_encoder if cfg.enable_dino else None
         encoded = False
@@ -272,12 +296,17 @@ class HQSMemPipeline:
                 # (tracker mask kept).
                 "accepted": int(gate.get("accepted", 0)),
                 "rejected": int(gate.get("rejected", 0)),
-                "best_similarity": [round(float(v), 5) for v in values],
                 "histogram": {
                     "bin_edges": [float(v) for v in SIMILARITY_BIN_EDGES],
                     "counts": [int(c) for c in counts],
                 },
             },
+            "dino_trigger": {
+                "mode": self.config.scheduler.dino_trigger,
+                "reasons": dict(sorted(self.scheduler.trigger_counts.items())),
+                "dino_frame_fraction": (self.dino_calls / max(1, self.counters["frames"] + 1)),
+            },
+            "tracker_confidence": _quantiles(self.confidences),
             "memory": {
                 "writes": self.memory_writes,
                 "actions": dict(sorted(self.counters["memory_actions"].items())),

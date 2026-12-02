@@ -1,0 +1,16 @@
+# Reference environment (Linux, Python 3.11). Core ML conversion works on Linux; running models needs macOS/iOS.
+torch==2.7.1
+torchvision==0.22.1
+numpy<2
+opencv-python-headless==4.10.0.84
+pillow
+scipy
+scikit-image
+timm==0.9.16
+segment-anything-hq==0.3
+transformers>=4.44,<5
+safetensors
+easydict
+pyyaml
+einops
+coremltools==9.0

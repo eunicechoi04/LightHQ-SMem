@@ -83,13 +83,39 @@ also converts with this recipe.
 - Tensor layouts are PyTorch NCHW; see the input/output shapes in `export_probe.py` and the
   docstrings of `TrackerStepNet` / `TrackerMemoryWriteNet` in `hqsmem/tracker.py`.
 
-## 5. Swapping models
+## 5. Swapping models and speed settings
 
 Configs are JSON (`configs/`), strict schema. The swap points are:
 - `model.tracker`: `deaott` | `deaots` | `deaotl` | `swinb_deaotl`
 - `model.segmenter`: `light_hq_sam` | `efficientvit_sam_l0` | `hq_sam_vit_h`
+- `dino.model`: `dinov2-small` (ViT-S/14) | `dinov3-vits16` (ViT-S/16; gated weights)
 - `refiner.num_proposals`: 3 (1 is supported)
-- `dino.mask_similarity_threshold` (gate), `memory.*` (SMem), `model.tracker_longest_edge`
+- `dino.mask_similarity_threshold` (gate; the variant sweep found 0.95-0.98 better than 0.80)
+- `memory.*` (SMem: capacity, replace threshold `similarity_threshold`, freshness weight, write interval)
+
+Speed settings (resolution and how often DINO / the refiner run):
+- `model.tracker_longest_edge` (default 1040): tracker input long side. Below ~800 small objects
+  start to get lost in our tests.
+- `dino.longest_edge` (default 518; 336 measured equal quality at ~40% of DINO's cost).
+- `refiner.image_size` (default 0 = 512 for EfficientViT-SAM): EfficientViT-SAM encoder input; its
+  neck resamples to the 64x64 embedding grid, so e.g. 384 works. Not supported for HQ-SAM.
+- `dino.every_n_frames` + `scheduler.dino_trigger` decide on which frames DINO runs:
+  - `"interval"`: frames 0, 1, 1+n, 1+2n, ... (n = every_n_frames).
+  - `"confidence"`: DINO runs when the tracker's confidence drops
+    (min over objects of the mean softmax probability of the object inside its own predicted mask,
+    on a 4x-subsampled logit grid, `< scheduler.confidence_threshold`), when the set of visible
+    objects changes, on every SMem write frame (every `memory.long_term_interval` frames), and at
+    least every `dino.every_n_frames` frames. Logic: `hqsmem/scheduler.py::confidence_dino_due`;
+    confidence: `hqsmem/tracker.py::DeAOTTracker._confidence`.
+- `scheduler.skipped_frame_policy` (frames where DINO does not run):
+  - `"tracker_only"`: no refinement on those frames (refiner runs only with DINO).
+  - `"iou_sam"`: the refiner still runs; the proposal with the best IoU against the tracker mask is
+    accepted if IoU > `scheduler.iou_threshold`.
+- Long-term memory writes need a DINO descriptor: in interval mode a due write waits for the next
+  DINO frame; in confidence mode a write frame always runs DINO.
+
+For the Swift port, the scheduler and confidence are plain logic (no networks): the confidence needs
+the tracker's per-object logits, which `tracker_step` already outputs.
 
 ## 6. Running it in Python
 

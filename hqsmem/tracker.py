@@ -206,6 +206,8 @@ class DeAOTTracker:
 
         model_config_name, canonical = TRACKER_VARIANTS[variant]
         self.variant = variant
+        # Per-object confidence is only computed when a confidence-triggered schedule needs it.
+        self.compute_confidence = False
         self.device = torch.device(device)
         self.cfg = build_engine_config(model_config_name, longest_edge, capacity,
                                        interval, short_gap)
@@ -287,7 +289,23 @@ class DeAOTTracker:
         def probabilities():
             return torch.softmax(logits, dim=1)[0].cpu().numpy()
 
-        return {"labels": labels, "probabilities": probabilities}
+        out = {"labels": labels, "probabilities": probabilities}
+        if self.compute_confidence:
+            out["confidence"] = self._confidence(logits)
+        return out
+
+    def _confidence(self, logits):
+        """Per object: mean softmax probability of the object inside its own argmax
+        region, computed on a 4x-subsampled grid (about the decoder's resolution)."""
+        small = logits[:, :, ::4, ::4]
+        prob = torch.softmax(small, dim=1)[0]
+        lab = torch.argmax(prob, dim=0)
+        conf = {}
+        for object_id in range(1, prob.shape[0]):
+            m = lab == object_id
+            n = int(m.sum())
+            conf[object_id] = float(prob[object_id][m].mean()) if n else None
+        return conf
 
     def _decode_logits(self, output_size):
         num_classes = self.object_num + 1
